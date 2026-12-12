@@ -476,13 +476,13 @@ function layout() {
   app.classList.toggle('banner', bannerOn() && !(bridge() && bridge().isNative));
   const bannerH = bannerOn() ? 58 : 0;
   const top = safeTop + 128;
-  const bottom = safeBot + bannerH + 84;
+  const bottom = safeBot + bannerH + 76;
   const avail = H - top - bottom;
-  cell = Math.floor(Math.min((W - 18) / 8, avail / 11.3, 64));
+  cell = Math.floor(Math.min((W - 18) / 8, avail / 10.6, 64));
   bs = cell * 8; bx = Math.round((W - bs) / 2);
-  const used = cell * 11.3;
+  const used = cell * 10.6;
   by = Math.round(top + Math.max(0, (avail - used) * 0.35));
-  trayY = by + bs + cell * 0.45; trayH = cell * 2.85;
+  trayY = by + bs + cell * 0.3; trayH = cell * 2.3;
   $('#powerbar').style.top = Math.round(trayY + trayH + 4) + 'px';
   bgGrad = ctx.createLinearGradient(0, 0, 0, H);
   const sk = SKINS[save.skin]; bgGrad.addColorStop(0, sk.bg[0]); bgGrad.addColorStop(1, sk.bg[1]);
@@ -961,7 +961,7 @@ function drawTutorial(t) {
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x, y + 14, 16, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y + 14, 24 + 6 * Math.sin(t / 150), 0, Math.PI * 2); ctx.stroke();
   ctx.globalAlpha = 1;
-  text('DRAG A BLOCK ONTO THE BOARD', W / 2, by + bs + 14, 13, 'rgba(255,255,255,0.8)');
+  text('DRAG A BLOCK ONTO THE BOARD', W / 2, by - boardPad - 18, 14, 'rgba(255,255,255,0.8)');
 }
 function drawFps() { if (save.fps) text(fpsVal + ' FPS', 10, H - safeBot - 12 - (bannerOn() ? 58 : 0), 13, fpsVal >= 100 ? '#3ddc97' : fpsVal >= 55 ? '#ffd23f' : '#ff4d6d', 'rgba(0,0,0,0.6)', 'left'); }
 function frame(t) {

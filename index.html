@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#151a4a">
+<title>Blox Mayhem</title>
+<meta name="claude:search" content="A playable block puzzle game in the style of Block Blast: drag three pieces onto an 8x8 board to clear rows and columns. It has combos, power-ups such as bomb and rocket, adventure levels with gems, a daily challenge and unlockable block skins. Bright glossy blocks on a deep purple background, made for phones.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div id="app" class="in-menu">
+  <canvas id="cv"></canvas>
+  <div id="safeProbe"></div>
+
+  <div id="hud">
+    <button id="btnPause" class="iconBtn" data-act="pause" aria-label="Pause"><i></i><i></i></button>
+    <div id="coinPill" data-act="shop"><span class="coin"></span><b id="coinTxt">0</b><span class="plus">+</span></div>
+  </div>
+
+  <div id="powerbar">
+    <button class="pw" data-pw="bomb" style="--c:#ff5a3c"><svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7" fill="currentColor"/><path d="M14.5 8.5l2.5-2.5M18 3.5v2M20.5 6h-2M16 2.5l1 1.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="7.5" cy="11.5" r="1.8" fill="#fff" opacity=".5"/></svg><b>0</b><span>BOMB</span></button>
+    <button class="pw" data-pw="rocket" style="--c:#21c7ff"><svg viewBox="0 0 24 24"><path d="M12 1.5c3.2 2.3 5 6.2 5 10.5l-1.8 4H8.8L7 12c0-4.3 1.8-8.2 5-10.5z" fill="currentColor"/><circle cx="12" cy="9.5" r="2" fill="#fff" opacity=".6"/><path d="M8.6 15.5L5.5 20l4-1.2M15.4 15.5l3.1 4.5-4-1.2M10.5 17.5h3l-1.5 5z" fill="currentColor"/></svg><b>0</b><span>ROCKET</span></button>
+    <button class="pw" data-pw="undo" style="--c:#ffc233"><svg viewBox="0 0 24 24"><path d="M8 8H3V3" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 8A9 9 0 1 1 4 15.5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg><b>0</b><span>UNDO</span></button>
+    <button class="pw" data-pw="shuffle" style="--c:#b06cff"><svg viewBox="0 0 24 24"><path d="M2.5 7h4l10 10h4M2.5 17h4l10-10h4" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M18 3.5L21.5 7 18 10.5M18 13.5l3.5 3.5-3.5 3.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>0</b><span>SHUFFLE</span></button>
+  </div>
+
+  <div id="fakeBanner">AD · banner (demo)</div>
+
+  <!-- MENU -->
+  <section id="menu" class="screen show">
+    <div class="logo"><span class="l1">BLOX</span><span class="l2">MAYHEM</span></div>
+    <div class="menuBest"><span class="crown"></span>BEST <b id="menuBest">0</b></div>
+    <button class="btn big green" data-act="classic"><span id="playLbl">PLAY</span></button>
+    <button class="btn mid blue" data-act="adventure">ADVENTURE <small id="lvlTxt">LEVEL 1</small></button>
+    <button class="btn mid orange" data-act="daily">DAILY CHALLENGE <small id="dailyTxt"></small></button>
+    <div class="row">
+      <button class="btn sm purple" data-act="shop">SHOP</button>
+      <button class="btn sm grey" data-act="settings">SETTINGS</button>
+      <button class="btn sm gold" data-act="noads" id="btnNoAds">NO ADS</button>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="pause" class="screen modal"><div class="card">
+    <h2>PAUSED</h2>
+    <button class="btn mid green" data-act="resume">RESUME</button>
+    <button class="btn mid blue" data-act="restart">RESTART</button>
+    <button class="btn mid grey" data-act="home">HOME</button>
+  </div></section>
+
+  <!-- GAME OVER -->
+  <section id="over" class="screen modal"><div class="card">
+    <h2 id="overTitle">NO SPACE!</h2>
+    <div class="bigScore" id="overScore">0</div>
+    <div class="sub" id="overBest"></div>
+    <div class="earn"><span class="coin"></span>+<b id="overCoins">0</b></div>
+    <button class="btn mid green ad" data-act="continue" id="btnContinue">CONTINUE</button>
+    <button class="btn mid gold ad" data-act="double" id="btnDouble">x2 COINS</button>
+    <button class="btn mid blue" data-act="restart">PLAY AGAIN</button>
+    <button class="btn sm grey" data-act="home">HOME</button>
+  </div></section>
+
+  <!-- LEVEL WIN -->
+  <section id="win" class="screen modal"><div class="card">
+    <h2 id="winTitle">LEVEL 1 CLEAR!</h2>
+    <div class="stars"><i></i><i></i><i></i></div>
+    <div class="earn"><span class="coin"></span>+<b id="winCoins">0</b></div>
+    <button class="btn mid green" data-act="nextLevel">NEXT LEVEL</button>
+    <button class="btn sm grey" data-act="home">HOME</button>
+  </div></section>
+
+  <!-- SHOP -->
+  <section id="shop" class="screen modal"><div class="card wide">
+    <button class="close" data-act="closeModal">×</button>
+    <h2>SHOP</h2>
+    <div class="tabs"><button data-tab="skins" class="on">SKINS</button><button data-tab="power">POWER-UPS</button></div>
+    <div id="shopList"></div>
+    <button class="btn mid gold ad" data-act="freeCoins">FREE +100 COINS</button>
+  </div></section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="screen modal"><div class="card">
+    <button class="close" data-act="closeModal">×</button>
+    <h2>SETTINGS</h2>
+    <label class="tog"><span>Sound</span><input type="checkbox" id="setSound"><i></i></label>
+    <label class="tog"><span>Vibration</span><input type="checkbox" id="setHaptics"><i></i></label>
+    <label class="tog"><span>Show FPS</span><input type="checkbox" id="setFps"><i></i></label>
+    <button class="btn sm grey" data-act="restore">RESTORE PURCHASES</button>
+    <div class="ver">Blox Mayhem v1.0.0</div>
+  </div></section>
+
+  <!-- GENERIC ASK -->
+  <section id="ask" class="screen modal"><div class="card">
+    <button class="close" data-act="closeModal">×</button>
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <div id="askBtns"></div>
+  </div></section>
+
+  <!-- DEMO AD -->
+  <section id="adOverlay" class="screen">
+    <div class="adBox">
+      <div class="adTag">AD</div>
+      <div class="adTitle" id="adTitle">Your ad here</div>
+      <div class="adSub">Demo ad. Real AdMob ads show in the app.</div>
+      <div class="adCount" id="adCount">5</div>
+      <button class="btn sm grey" id="adClose">CLOSE</button>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

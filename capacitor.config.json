@@ -1,0 +1,13 @@
+{
+  "appId": "com.vnexus.bloxmayhem",
+  "appName": "Blox Mayhem",
+  "webDir": "dist",
+  "backgroundColor": "#151a4a",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

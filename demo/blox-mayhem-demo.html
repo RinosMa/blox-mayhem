@@ -478,7 +478,7 @@ function layout() {
   const top = safeTop + 128;
   const bottom = safeBot + bannerH + 84;
   const avail = H - top - bottom;
-  cell = Math.floor(Math.min((W - 30) / 8, avail / 11.3, 62));
+  cell = Math.floor(Math.min((W - 18) / 8, avail / 11.3, 64));
   bs = cell * 8; bx = Math.round((W - bs) / 2);
   const used = cell * 11.3;
   by = Math.round(top + Math.max(0, (avail - used) * 0.35));
@@ -744,7 +744,7 @@ function newDrop(anyY) { const sizes = [26, 36, 48]; return { x: Math.random() *
 
 /* ---------------- input ---------------- */
 function slotCenter(i) { return { x: bx + bs * (i * 2 + 1) / 6, y: trayY + trayH / 2 }; }
-function trayScaleFor(p) { return Math.min(0.56, (bs / 3 * 0.9) / (p.shape.w * cell), (trayH * 0.9) / (p.shape.h * cell)); }
+function trayScaleFor(p) { return Math.min(0.64, (bs / 3 * 0.94) / (p.shape.w * cell), (trayH * 0.9) / (p.shape.h * cell)); }
 function liftFor(e) { return e.pointerType === 'mouse' ? cell * 0.6 : cell * 1.5; }
 function pieceTopLeft(d) { const p = tray[d.slot]; return { x: d.x - (p.shape.w * cell) / 2, y: d.y - d.lift - p.shape.h * cell }; }
 function computePreview() {

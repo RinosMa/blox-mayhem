@@ -1,5 +1,5 @@
 // Builds a single-file browser demo (no ads SDK, demo ads instead): demo/blox-mayhem-demo.html
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,4 +11,5 @@ html = html.replace('<link rel="stylesheet" href="./src/style.css">', () => `<st
 html = html.replace('<script type="module" src="./src/main.js"></script>', () => `<script>\n${js}\n</script>`);
 mkdirSync(join(root, 'demo'), { recursive: true });
 writeFileSync(join(root, 'demo/blox-mayhem-demo.html'), html);
+for (const f of readdirSync(join(root, 'public'))) copyFileSync(join(root, 'public', f), join(root, 'demo', f));
 console.log('demo/blox-mayhem-demo.html', html.length, 'bytes');

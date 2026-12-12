@@ -5,6 +5,9 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { StatusBar } from '@capacitor/status-bar';
 import { AdMob, BannerAdPosition, BannerAdSize, AdmobConsentStatus, RewardAdPluginEvents, InterstitialAdPluginEvents } from '@capacitor-community/admob';
 import 'cordova-plugin-purchase';
+import { SplashScreen } from '@capacitor/splash-screen';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { FirebaseFirestore } from '@capacitor-firebase/firestore';
 import { ADS, IAP } from './config.js';
 
 if (Capacitor.isNativePlatform()) {
@@ -121,7 +124,39 @@ if (Capacitor.isNativePlatform()) {
     } catch (e) {}
   }
 
+  // ---------- account + cloud save (Firebase Auth: Google / Apple, Firestore: users/{uid}) ----------
+  const account = {
+    user: null,
+    async current() {
+      try { const r = await FirebaseAuthentication.getCurrentUser(); account.user = r.user || null; } catch (e) { account.user = null; }
+      return account.user;
+    },
+    async signIn(provider) {
+      const r = provider === 'apple' ? await FirebaseAuthentication.signInWithApple() : await FirebaseAuthentication.signInWithGoogle();
+      account.user = r.user || null;
+      if (!account.user) throw new Error('no user');
+      return account.user;
+    },
+    async signOut() { await FirebaseAuthentication.signOut(); account.user = null; },
+    async deleteAccount() {
+      const u = account.user; if (!u) return;
+      try { await FirebaseFirestore.deleteDocument({ reference: `users/${u.uid}` }); } catch (e) {}
+      await FirebaseAuthentication.deleteUser();
+      account.user = null;
+    },
+    async load() {
+      const u = account.user; if (!u) return null;
+      const r = await FirebaseFirestore.getDocument({ reference: `users/${u.uid}` });
+      return (r && r.snapshot && r.snapshot.data) || null;
+    },
+    async save(data) {
+      const u = account.user; if (!u) return;
+      await FirebaseFirestore.setDocument({ reference: `users/${u.uid}`, data });
+    },
+  };
+
   async function init() {
+    setTimeout(() => SplashScreen.hide().catch(() => {}), 150);
     try { await StatusBar.hide(); } catch (e) {}
     initIap().catch((e) => console.warn('IAP init', e));
     try {
@@ -147,5 +182,6 @@ if (Capacitor.isNativePlatform()) {
     isOwned: () => owned,
     onOwned: (cb) => { ownedListeners.push(cb); if (owned) cb(); },
     haptic,
+    account,
   };
 }

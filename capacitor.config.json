@@ -2,12 +2,28 @@
   "appId": "com.vnexus.bloxmayhem",
   "appName": "Blox Mayhem",
   "webDir": "dist",
-  "backgroundColor": "#151a4a",
+  "backgroundColor": "#0b0d26",
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false
   },
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#0b0d26",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com",
+        "apple.com"
+      ]
+    }
   }
 }

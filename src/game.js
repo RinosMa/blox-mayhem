@@ -27,11 +27,47 @@ function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } 
 const save = Object.assign({
   best: 0, coins: 150, skin: 'jelly', owned: ['jelly'],
   power: { bomb: 1, rocket: 1, undo: 2, shuffle: 1 },
-  level: 1, sound: true, haptics: true, fps: false, noAds: false,
+  level: 1, sound: true, music: true, musicVol: 0.6, sfxVol: 0.8, haptics: true, fps: false, noAds: false,
   games: 0, daily: {}, streak: { last: '', n: 0 }, tutorial: false, run: null,
 }, load());
 save.power = Object.assign({ bomb: 0, rocket: 0, undo: 0, shuffle: 0 }, save.power);
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} cloudSchedule(); }
+
+/* ---------------- cloud save (Google / Apple sign-in via NativeBridge.account) ---------------- */
+const PROGRESS_KEYS = ['best', 'coins', 'owned', 'skin', 'power', 'level', 'games', 'daily', 'streak', 'noAds', 'tutorial'];
+const progressOf = (o) => { const p = {}; for (const k of PROGRESS_KEYS) if (o[k] !== undefined) p[k] = o[k]; return p; };
+let cloudTimer = 0, lastPushed = '';
+const acct = () => { const b = window.NativeBridge; return b && b.account ? b.account : null; };
+function cloudSchedule() {
+  const a = acct(); if (!a || !a.user) return;
+  const json = JSON.stringify(progressOf(save)); if (json === lastPushed) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => { a.save({ save: json, updatedAt: Date.now() }).then(() => { lastPushed = json; }).catch((e) => console.warn('cloud save', e)); }, 2500);
+}
+function mergeSaves(a, b) {
+  const m = Object.assign({}, a);
+  m.best = Math.max(a.best || 0, b.best || 0);
+  m.coins = Math.max(a.coins || 0, b.coins || 0);
+  m.level = Math.max(a.level || 1, b.level || 1);
+  m.games = Math.max(a.games || 0, b.games || 0);
+  m.noAds = !!(a.noAds || b.noAds);
+  m.tutorial = !!(a.tutorial || b.tutorial);
+  m.owned = [...new Set([...(a.owned || []), ...(b.owned || [])])];
+  m.power = {}; for (const k of ['bomb', 'rocket', 'undo', 'shuffle']) m.power[k] = Math.max((a.power || {})[k] || 0, (b.power || {})[k] || 0);
+  m.daily = Object.assign({}, b.daily || {}); for (const k in a.daily || {}) m.daily[k] = Math.max(a.daily[k], m.daily[k] || 0);
+  m.streak = (b.streak && b.streak.n > ((a.streak && a.streak.n) || 0)) ? b.streak : a.streak;
+  m.skin = a.skin || b.skin; if (!m.owned.includes(m.skin)) m.skin = 'jelly';
+  return m;
+}
+async function cloudPull() {
+  const a = acct(); if (!a || !a.user) return;
+  try {
+    const doc = await a.load();
+    if (doc && doc.save) Object.assign(save, mergeSaves(progressOf(save), JSON.parse(doc.save)));
+    lastPushed = ''; persist();
+    if (typeof layout === 'function' && W) { layout(); refreshDom(); }
+  } catch (e) { console.warn('cloud load', e); }
+}
 
 /* ---------------- utils ---------------- */
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -190,7 +226,7 @@ const SHAPE_TOTAL = SHAPES.reduce((a, s) => a + s.weight, 0);
 const sfx = (() => {
   let ac = null, master = null, noiseBuf = null;
   function ensure() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.7 * save.sfxVol; master.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { ac = null; } }
     if (ac && ac.state === 'suspended') ac.resume();
     return ac;
@@ -209,9 +245,54 @@ const sfx = (() => {
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.02);
   }
+  // ---- background music (looped, seamless via Web Audio; <audio> fallback) ----
+  const MUSIC_URL = 'music.mp3';
+  let musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false, musicEl = null, duckLevel = 1;
+  const musicTarget = () => (save.music ? save.musicVol * 0.7 * duckLevel : 0);
+  function applyMusic() {
+    if (musicGain && ac) musicGain.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.12);
+    if (musicEl) musicEl.volume = clamp(musicTarget(), 0, 1);
+  }
+  function trimPoints(buf) {
+    const d = buf.getChannelData(0); let a = 0, b = d.length - 1;
+    while (a < d.length && Math.abs(d[a]) < 0.0015) a++;
+    while (b > a && Math.abs(d[b]) < 0.0015) b--;
+    return [a / buf.sampleRate, (b + 1) / buf.sampleRate];
+  }
+  function fallbackEl() {
+    if (!musicEl) { musicEl = new Audio(MUSIC_URL); musicEl.loop = true; }
+    musicEl.volume = clamp(musicTarget(), 0, 1); musicEl.play().catch(() => {});
+  }
+  async function musicStart() {
+    if (!save.music || !ensure()) return;
+    if (musicSrc || (musicEl && !musicEl.paused)) { applyMusic(); return; }
+    if (musicLoading) return;
+    if (!musicBuf) {
+      musicLoading = true;
+      try { const r = await fetch(MUSIC_URL); if (!r.ok) throw 0; musicBuf = await ac.decodeAudioData(await r.arrayBuffer()); }
+      catch (e) { musicLoading = false; fallbackEl(); return; }
+      musicLoading = false;
+    }
+    if (!save.music || musicSrc) return;
+    if (!musicGain) { musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination); }
+    const src = ac.createBufferSource(); const [a, b] = trimPoints(musicBuf);
+    src.buffer = musicBuf; src.loop = true; src.loopStart = a; src.loopEnd = b; src.connect(musicGain); src.start(0, a);
+    musicSrc = src; applyMusic();
+  }
+  function musicStop() {
+    if (musicSrc) { const s2 = musicSrc; musicSrc = null; musicGain.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => { try { s2.stop(); } catch (e) {} }, 400); }
+    if (musicEl) musicEl.pause();
+  }
   const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1568, 1760];
   return {
-    unlock: ensure,
+    unlock() { ensure(); musicStart(); },
+    musicOn() { musicStart(); applyMusic(); },
+    musicOff: musicStop,
+    musicVolume() { applyMusic(); },
+    sfxVolume() { if (master) master.gain.value = 0.7 * save.sfxVol; },
+    duck(level) { duckLevel = level; applyMusic(); },
+    suspend() { if (ac) ac.suspend(); if (musicEl) musicEl.pause(); },
+    resume() { if (ac) ac.resume(); if (musicEl && save.music) musicEl.play().catch(() => {}); },
     pick() { tone(560, 0.07, 'sine', 0.14, 820); },
     place() { tone(190, 0.12, 'triangle', 0.38, 85); noise(0.05, 0.1, 2600); },
     bad() { tone(160, 0.12, 'square', 0.06, 120); },
@@ -359,7 +440,7 @@ function startGame(type, opts = {}) {
     seedBlocks(mulberry32(dailyKey * 3 + 1), 12, 0); goal = null; genTray();
   }
   const t = performance.now(); for (let i = 0; i < 64; i++) if (grid[i] >= 0) popT[i] = t + (i >> 3) * 25;
-  mode = 'play'; showScreen(null); app.classList.remove('in-menu'); refreshDom(); saveRun();
+  mode = 'play'; showScreen(null); app.classList.remove('in-menu'); refreshDom(); saveRun(); sfx.duck(1);
   sfx.whoosh();
 }
 
@@ -433,7 +514,7 @@ function checkGameOver() {
   const rem = tray.filter(Boolean);
   if (rem.length && !rem.some((p) => fitsAnywhere(p.shape))) {
     mode = 'dying'; deathT = performance.now(); drag = null; armed = null; refreshDom();
-    sfx.over(); haptic('error'); banner('NO SPACE!', '', 2, 0);
+    sfx.over(); sfx.duck(0.35); haptic('error'); banner('NO SPACE!', '', 2, 0);
     clearRun();
     setTimeout(showGameOver, 1300);
   }
@@ -762,10 +843,15 @@ function refreshDom() {
   const dk = todayKey(); $('#dailyTxt').textContent = (save.daily[dk] ? 'BEST ' + fmt(save.daily[dk]) : 'NEW TODAY') + (save.streak.n > 1 ? ' · ' + save.streak.n + ' DAY STREAK' : '');
   $('#playLbl').textContent = save.run ? 'CONTINUE' : 'PLAY';
   $('#btnNoAds').hidden = save.noAds;
-  $('#setSound').checked = save.sound; $('#setHaptics').checked = save.haptics; $('#setFps').checked = save.fps;
+  const a = acct(); const user = a && a.user; const isIos = window.NativeBridge && window.NativeBridge.platform === 'ios';
+  $('#btnApple').hidden = !!user || !(isIos || !window.NativeBridge);
+  $('#btnGoogle').hidden = !!user;
+  $('#btnSignOut').hidden = !user; $('#btnDelete').hidden = !user;
+  $('#acctInfo').textContent = user ? 'Signed in' + (user.displayName ? ' as ' + user.displayName : user.email ? ' as ' + user.email : '') + '. Your progress is saved to the cloud.' : 'Sign in to keep your progress if you change phone or reinstall the game.';
+  $('#setSound').checked = save.sound; $('#setMusic').checked = save.music; $('#volMusic').value = Math.round(save.musicVol * 100); $('#volSfx').value = Math.round(save.sfxVol * 100); $('#setHaptics').checked = save.haptics; $('#setFps').checked = save.fps;
 }
 function goMenu() {
-  mode = 'menu'; app.classList.add('in-menu'); showScreen('menu'); initRain(); refreshDom(); particles = [];
+  mode = 'menu'; sfx.duck(1); app.classList.add('in-menu'); showScreen('menu'); initRain(); refreshDom(); particles = [];
 }
 function showGameOver() {
   if (mode !== 'dying') return;
@@ -804,7 +890,7 @@ async function continueGame() {
   if (!(await rewardedAd())) return;
   continuesUsed++;
   const list = []; for (let k = 0; k < 8; k++) { list.push(idx(3, k), idx(4, k)); if (k !== 3 && k !== 4) list.push(idx(k, 3), idx(k, 4)); }
-  mode = 'play'; showScreen(null);
+  mode = 'play'; showScreen(null); sfx.duck(1);
   clearCells(list, 3.5, 3.5, 0);
   for (const i of popT.keys()) if (grid[i] >= 0) popT[i] = 0;
   sfx.boom(); shake = 16; genTray(); refreshDom(); saveRun();
@@ -825,12 +911,14 @@ function demoAd(kind) {
     btn.onclick = () => { el.classList.remove('show'); res(true); };
   });
 }
-async function rewardedAd() {
+async function rewardedAd() { sfx.duck(0); try { return await rewardedAdRaw(); } finally { sfx.duck(mode === 'play' ? 1 : 0.35); } }
+async function interstitialAd() { sfx.duck(0); try { return await interstitialAdRaw(); } finally { sfx.duck(1); } }
+async function rewardedAdRaw() {
   const b = bridge();
   if (b && b.isNative) { const ok = await b.showRewarded(); if (!ok) toast('Ad not available, try again'); return ok; }
   return demoAd('rewarded');
 }
-async function interstitialAd() { const b = bridge(); if (b && b.isNative) return b.showInterstitial(); return demoAd('inter'); }
+async function interstitialAdRaw() { const b = bridge(); if (b && b.isNative) return b.showInterstitial(); return demoAd('inter'); }
 function setNoAds() {
   if (save.noAds) return;
   save.noAds = true; persist(); const b = bridge(); if (b && b.hideBanner) b.hideBanner();
@@ -851,6 +939,13 @@ async function restorePurchases() {
   const b = bridge();
   if (b && b.isNative) { const ok = await b.restore(); if (ok) setNoAds(); else toast('No purchases found'); }
   else toast('Restore works in the app');
+}
+
+async function signIn(provider) {
+  const a = acct();
+  if (!a) { toast('Sign-in works in the app'); return; }
+  try { await a.signIn(provider); await cloudPull(); refreshDom(); toast('Signed in! Progress is safe'); sfx.coin(); }
+  catch (e) { console.warn('sign in', e); toast('Sign-in cancelled'); }
 }
 
 /* ---------------- shop ---------------- */
@@ -909,6 +1004,15 @@ const actions = {
   noads: () => buyNoAds(),
   restore: () => restorePurchases(),
   freeCoins: async () => { if (await rewardedAd()) { save.coins += 100; persist(); refreshDom(); renderShop(); toast('+100 COINS'); sfx.coin(); } },
+  signApple: () => signIn('apple'),
+  signGoogle: () => signIn('google'),
+  signOut: async () => { const a = acct(); if (!a) return; try { await a.signOut(); } catch (e) {} refreshDom(); toast('Signed out. Progress stays on this phone.'); },
+  deleteAcct: () => ask('DELETE ACCOUNT?', 'Your account and cloud save will be deleted. Progress on this phone stays.', [
+    { label: 'DELETE', cls: 'red', fn: async () => { closeModal(); const a = acct(); if (!a) return;
+      try { await a.deleteAccount(); toast('Account deleted'); } catch (e) { toast('Please sign in again, then delete'); }
+      refreshDom(); } },
+    { label: 'CANCEL', cls: 'grey', fn: () => closeModal() },
+  ]),
   closeModal: () => { closeModal(); if (mode === 'pause' && !$('#pause').classList.contains('show')) mode = 'play'; },
 };
 document.addEventListener('click', (e) => {
@@ -916,21 +1020,30 @@ document.addEventListener('click', (e) => {
   const pw = e.target.closest('.pw'); if (pw) { usePower(pw.dataset.pw); return; }
   const tab = e.target.closest('[data-tab]'); if (tab) { shopTab = tab.dataset.tab; renderShop(); sfx.click(); }
 });
-$('#setSound').onchange = (e) => { save.sound = e.target.checked; persist(); };
+$('#setSound').onchange = (e) => { save.sound = e.target.checked; persist(); if (save.sound) sfx.click(); };
+$('#setMusic').onchange = (e) => { save.music = e.target.checked; persist(); if (save.music) sfx.musicOn(); else sfx.musicOff(); };
+$('#volMusic').oninput = (e) => { save.musicVol = e.target.value / 100; if (!save.music && save.musicVol > 0) { save.music = true; $('#setMusic').checked = true; sfx.musicOn(); } sfx.musicVolume(); };
+$('#volMusic').onchange = () => persist();
+$('#volSfx').oninput = (e) => { save.sfxVol = e.target.value / 100; sfx.sfxVolume(); };
+$('#volSfx').onchange = () => { persist(); sfx.coin(); };
 $('#setHaptics').onchange = (e) => { save.haptics = e.target.checked; persist(); if (save.haptics) haptic('medium'); };
 $('#setFps').onchange = (e) => { save.fps = e.target.checked; persist(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') { saveRun(); actions.pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') { saveRun(); actions.pause(); } sfx.suspend(); } else sfx.resume(); });
 window.addEventListener('resize', () => { layout(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------------- boot ---------------- */
 function boot() {
   layout(); initAmbient(); initRain(); refreshDom(); goMenu();
+  // splash: "BLOX MAYHEM by v-nexus", hides after ~2s or on tap
+  const sp = document.getElementById('splash');
+  if (sp) { const hide = () => sp.classList.add('hide'); setTimeout(hide, 2100); sp.addEventListener('pointerdown', () => { sfx.unlock(); hide(); }); }
   const b = bridge();
   if (b && b.ready) b.ready.then(() => {
     if (b.onOwned) b.onOwned(() => setNoAds());
     if (b.isOwned && b.isOwned()) setNoAds();
     if (!save.noAds && b.showBanner) b.showBanner();
+    if (b.account) b.account.current().then((u) => { if (u) cloudPull(); refreshDom(); }).catch(() => {});
     layout();
   }).catch(() => {});
   requestAnimationFrame((t) => { last = t; fpsT = t; frame(t); });

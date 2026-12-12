@@ -79,6 +79,14 @@ public class MainActivity extends BridgeActivity {
 `);
     console.log('✓ MainActivity.java (high refresh rate)');
   }
+  // Google sign-in provider for @capacitor-firebase/authentication
+  const vars = join(root, 'android/variables.gradle');
+  if (existsSync(vars)) {
+    let v = readFileSync(vars, 'utf8');
+    if (!v.includes('rgcfaIncludeGoogle')) { v = v.replace(/ext\s*\{/, (m0) => `${m0}\n    rgcfaIncludeGoogle = true`); writeFileSync(vars, v); }
+    console.log('✓ variables.gradle (Google sign-in)');
+  }
+  if (!existsSync(join(root, 'android/app/google-services.json'))) console.log('! Put google-services.json (from Firebase) in android/app/');
 } else console.log('• android/ not found (run: npx cap add android)');
 
 /* ---------- iOS ---------- */
@@ -96,6 +104,21 @@ if (existsSync(plist)) {
   p = p.replace(/(<key>GADApplicationIdentifier<\/key>\s*<string>)[^<]*/, `$1${ADS.ios.appId}`);
   // portrait only on iPhone
   p = p.replace(/(<key>UISupportedInterfaceOrientations<\/key>\s*<array>)[\s\S]*?(<\/array>)/, '$1\n\t\t<string>UIInterfaceOrientationPortrait</string>\n\t$2');
+  // Google sign-in needs the REVERSED_CLIENT_ID URL scheme from GoogleService-Info.plist
+  const gsi = join(root, 'ios/App/App/GoogleService-Info.plist');
+  if (existsSync(gsi)) {
+    const rev = (readFileSync(gsi, 'utf8').match(/<key>REVERSED_CLIENT_ID<\/key>\s*<string>([^<]+)<\/string>/) || [])[1];
+    if (rev && !p.includes(rev)) add('CFBundleURLTypes', `<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array><string>${rev}</string></array>\n\t\t</dict>\n\t</array>`);
+  } else console.log('! Put GoogleService-Info.plist (from Firebase) in ios/App/App/ (add it in Xcode), then run npm run native:patch again');
+  const podfile = join(root, 'ios/App/Podfile');
+  if (existsSync(podfile)) {
+    let pf = readFileSync(podfile, 'utf8');
+    if (!pf.includes("CapacitorFirebaseAuthentication/Google")) {
+      pf = pf.replace(/(target 'App' do[\s\S]*?capacitor_pods\n)/, `$1  pod 'CapacitorFirebaseAuthentication/Google', :path => '../../node_modules/@capacitor-firebase/authentication'\n`);
+      writeFileSync(podfile, pf);
+    }
+    console.log('✓ Podfile (Google sign-in)');
+  }
   writeFileSync(plist, p);
   console.log('✓ Info.plist (AdMob, ATT text, 120Hz ProMotion, portrait)');
 } else console.log('• ios/ not found (run: npx cap add ios — needs a Mac to build)');

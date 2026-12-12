@@ -109,6 +109,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#151a4a;font-family:va
 .tog i::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
 .tog input:checked+i{background:#3ddc97}
 .tog input:checked+i::after{transform:translateX(22px)}
+.vol{display:flex;flex-direction:column;gap:6px;width:100%;max-width:300px;font-weight:800;font-size:13px;opacity:.9;padding:0 4px 8px}
+.vol input{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:5px;background:#454c7e;outline:none}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4),inset 0 -3px 0 #ccd}
+.vol input::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
 .ver{font-size:11px;opacity:.5;margin-top:6px}
 #askBtns{display:flex;flex-direction:column;gap:10px;width:100%;align-items:center}
 
@@ -123,9 +127,36 @@ html,body{margin:0;height:100%;overflow:hidden;background:#151a4a;font-family:va
 #toast{position:absolute;left:50%;top:calc(var(--sat) + 64px);transform:translate(-50%,-30px);background:rgba(10,12,40,.92);padding:12px 20px;border-radius:16px;font-weight:900;opacity:0;transition:all .3s cubic-bezier(.2,1.5,.4,1);pointer-events:none;z-index:60;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* Splash */
+#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 42%,#2a2f8a 0,#0b0d26 70%);transition:opacity .5s ease,visibility .5s}
+#splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+#brandLogo{width:96px;height:96px;object-fit:contain;animation:spLogo .7s cubic-bezier(.2,1.6,.4,1) both}
+.spTitle{font-weight:900;font-size:40px;letter-spacing:2px;animation:spUp .6s .25s ease-out both;white-space:nowrap}
+.spTitle span:first-child{color:#ffd23f}.spTitle span:last-child{color:#ff7ad9}
+.spBy{font-weight:800;font-size:15px;letter-spacing:3px;opacity:.75;animation:spUp .6s .45s ease-out both;text-transform:lowercase}
+@keyframes spLogo{from{transform:scale(0) rotate(-20deg);opacity:0}}
+@keyframes spUp{from{transform:translateY(14px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#brandLogo,.spTitle,.spBy{animation:none}}
+
+/* Account */
+.card.scroll{max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.acct{width:100%;max-width:300px;display:flex;flex-direction:column;align-items:center;gap:8px;background:rgba(0,0,0,.22);border-radius:18px;padding:14px 12px;margin:4px 0}
+.acctTitle{font-weight:900;font-size:13px;letter-spacing:1px;opacity:.8}
+.acct p{font-size:13px;margin:0}
+.btn.apple{background:#000;color:#fff;flex-direction:row;text-shadow:none}
+.btn.google{background:#fff;color:#3c4043;flex-direction:row;text-shadow:none}
+.btn.apple svg,.btn.google svg{width:18px;height:18px;flex:none}
+.linkBtn{background:none;border:0;color:#ff8a8a;font-family:var(--font);font-weight:800;font-size:13px;text-decoration:underline;padding:6px}
+.btn.red{background:linear-gradient(180deg,#ff7a7a,#e0303a)}
+
 </style>
 </head>
 <body>
+<div id="splash">
+  <img id="brandLogo" src="vnexus-logo.svg" alt="v-nexus">
+  <div class="spTitle"><span>BLOX</span> <span>MAYHEM</span></div>
+  <div class="spBy">by v-nexus</div>
+</div>
 <div id="app" class="in-menu">
   <canvas id="cv"></canvas>
   <div id="safeProbe"></div>
@@ -197,12 +228,23 @@ html,body{margin:0;height:100%;overflow:hidden;background:#151a4a;font-family:va
   </div></section>
 
   <!-- SETTINGS -->
-  <section id="settings" class="screen modal"><div class="card">
+  <section id="settings" class="screen modal"><div class="card scroll">
     <button class="close" data-act="closeModal">×</button>
     <h2>SETTINGS</h2>
-    <label class="tog"><span>Sound</span><input type="checkbox" id="setSound"><i></i></label>
+    <label class="tog"><span>Music</span><input type="checkbox" id="setMusic"><i></i></label>
+    <label class="vol"><span>Music volume</span><input type="range" id="volMusic" min="0" max="100" step="1"></label>
+    <label class="tog"><span>Sound effects</span><input type="checkbox" id="setSound"><i></i></label>
+    <label class="vol"><span>Effects volume</span><input type="range" id="volSfx" min="0" max="100" step="1"></label>
     <label class="tog"><span>Vibration</span><input type="checkbox" id="setHaptics"><i></i></label>
     <label class="tog"><span>Show FPS</span><input type="checkbox" id="setFps"><i></i></label>
+    <div class="acct">
+      <div class="acctTitle">CLOUD SAVE</div>
+      <p id="acctInfo">Sign in to keep your progress if you change phone or reinstall the game.</p>
+      <button class="btn sm apple" data-act="signApple" id="btnApple"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.6c0-2.2 1.8-3.3 1.9-3.3-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.6.8-3.3.8s-1.7-.8-2.9-.8c-1.5 0-2.8.9-3.6 2.2-1.5 2.7-.4 6.6 1.1 8.8.7 1.1 1.6 2.2 2.7 2.2s1.5-.7 2.8-.7 1.7.7 2.9.7 1.9-1.1 2.6-2.1c.8-1.2 1.2-2.4 1.2-2.5 0 0-2.3-.9-2.2-3.6zM14.2 6.1c.6-.7 1-1.7.9-2.8-.9 0-1.9.6-2.5 1.3-.6.6-1 1.7-.9 2.7 1 .1 1.9-.5 2.5-1.2z"/></svg>Sign in with Apple</button>
+      <button class="btn sm google" data-act="signGoogle" id="btnGoogle"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>Sign in with Google</button>
+      <button class="btn sm grey" data-act="signOut" id="btnSignOut">SIGN OUT</button>
+      <button class="linkBtn" data-act="deleteAcct" id="btnDelete">Delete account</button>
+    </div>
     <button class="btn sm grey" data-act="restore">RESTORE PURCHASES</button>
     <div class="ver">Blox Mayhem v1.0.0</div>
   </div></section>
@@ -258,11 +300,47 @@ function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } 
 const save = Object.assign({
   best: 0, coins: 150, skin: 'jelly', owned: ['jelly'],
   power: { bomb: 1, rocket: 1, undo: 2, shuffle: 1 },
-  level: 1, sound: true, haptics: true, fps: false, noAds: false,
+  level: 1, sound: true, music: true, musicVol: 0.6, sfxVol: 0.8, haptics: true, fps: false, noAds: false,
   games: 0, daily: {}, streak: { last: '', n: 0 }, tutorial: false, run: null,
 }, load());
 save.power = Object.assign({ bomb: 0, rocket: 0, undo: 0, shuffle: 0 }, save.power);
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} cloudSchedule(); }
+
+/* ---------------- cloud save (Google / Apple sign-in via NativeBridge.account) ---------------- */
+const PROGRESS_KEYS = ['best', 'coins', 'owned', 'skin', 'power', 'level', 'games', 'daily', 'streak', 'noAds', 'tutorial'];
+const progressOf = (o) => { const p = {}; for (const k of PROGRESS_KEYS) if (o[k] !== undefined) p[k] = o[k]; return p; };
+let cloudTimer = 0, lastPushed = '';
+const acct = () => { const b = window.NativeBridge; return b && b.account ? b.account : null; };
+function cloudSchedule() {
+  const a = acct(); if (!a || !a.user) return;
+  const json = JSON.stringify(progressOf(save)); if (json === lastPushed) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => { a.save({ save: json, updatedAt: Date.now() }).then(() => { lastPushed = json; }).catch((e) => console.warn('cloud save', e)); }, 2500);
+}
+function mergeSaves(a, b) {
+  const m = Object.assign({}, a);
+  m.best = Math.max(a.best || 0, b.best || 0);
+  m.coins = Math.max(a.coins || 0, b.coins || 0);
+  m.level = Math.max(a.level || 1, b.level || 1);
+  m.games = Math.max(a.games || 0, b.games || 0);
+  m.noAds = !!(a.noAds || b.noAds);
+  m.tutorial = !!(a.tutorial || b.tutorial);
+  m.owned = [...new Set([...(a.owned || []), ...(b.owned || [])])];
+  m.power = {}; for (const k of ['bomb', 'rocket', 'undo', 'shuffle']) m.power[k] = Math.max((a.power || {})[k] || 0, (b.power || {})[k] || 0);
+  m.daily = Object.assign({}, b.daily || {}); for (const k in a.daily || {}) m.daily[k] = Math.max(a.daily[k], m.daily[k] || 0);
+  m.streak = (b.streak && b.streak.n > ((a.streak && a.streak.n) || 0)) ? b.streak : a.streak;
+  m.skin = a.skin || b.skin; if (!m.owned.includes(m.skin)) m.skin = 'jelly';
+  return m;
+}
+async function cloudPull() {
+  const a = acct(); if (!a || !a.user) return;
+  try {
+    const doc = await a.load();
+    if (doc && doc.save) Object.assign(save, mergeSaves(progressOf(save), JSON.parse(doc.save)));
+    lastPushed = ''; persist();
+    if (typeof layout === 'function' && W) { layout(); refreshDom(); }
+  } catch (e) { console.warn('cloud load', e); }
+}
 
 /* ---------------- utils ---------------- */
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -421,7 +499,7 @@ const SHAPE_TOTAL = SHAPES.reduce((a, s) => a + s.weight, 0);
 const sfx = (() => {
   let ac = null, master = null, noiseBuf = null;
   function ensure() {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.7 * save.sfxVol; master.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { ac = null; } }
     if (ac && ac.state === 'suspended') ac.resume();
     return ac;
@@ -440,9 +518,54 @@ const sfx = (() => {
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.02);
   }
+  // ---- background music (looped, seamless via Web Audio; <audio> fallback) ----
+  const MUSIC_URL = 'music.mp3';
+  let musicBuf = null, musicSrc = null, musicGain = null, musicLoading = false, musicEl = null, duckLevel = 1;
+  const musicTarget = () => (save.music ? save.musicVol * 0.7 * duckLevel : 0);
+  function applyMusic() {
+    if (musicGain && ac) musicGain.gain.setTargetAtTime(musicTarget(), ac.currentTime, 0.12);
+    if (musicEl) musicEl.volume = clamp(musicTarget(), 0, 1);
+  }
+  function trimPoints(buf) {
+    const d = buf.getChannelData(0); let a = 0, b = d.length - 1;
+    while (a < d.length && Math.abs(d[a]) < 0.0015) a++;
+    while (b > a && Math.abs(d[b]) < 0.0015) b--;
+    return [a / buf.sampleRate, (b + 1) / buf.sampleRate];
+  }
+  function fallbackEl() {
+    if (!musicEl) { musicEl = new Audio(MUSIC_URL); musicEl.loop = true; }
+    musicEl.volume = clamp(musicTarget(), 0, 1); musicEl.play().catch(() => {});
+  }
+  async function musicStart() {
+    if (!save.music || !ensure()) return;
+    if (musicSrc || (musicEl && !musicEl.paused)) { applyMusic(); return; }
+    if (musicLoading) return;
+    if (!musicBuf) {
+      musicLoading = true;
+      try { const r = await fetch(MUSIC_URL); if (!r.ok) throw 0; musicBuf = await ac.decodeAudioData(await r.arrayBuffer()); }
+      catch (e) { musicLoading = false; fallbackEl(); return; }
+      musicLoading = false;
+    }
+    if (!save.music || musicSrc) return;
+    if (!musicGain) { musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination); }
+    const src = ac.createBufferSource(); const [a, b] = trimPoints(musicBuf);
+    src.buffer = musicBuf; src.loop = true; src.loopStart = a; src.loopEnd = b; src.connect(musicGain); src.start(0, a);
+    musicSrc = src; applyMusic();
+  }
+  function musicStop() {
+    if (musicSrc) { const s2 = musicSrc; musicSrc = null; musicGain.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => { try { s2.stop(); } catch (e) {} }, 400); }
+    if (musicEl) musicEl.pause();
+  }
   const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1568, 1760];
   return {
-    unlock: ensure,
+    unlock() { ensure(); musicStart(); },
+    musicOn() { musicStart(); applyMusic(); },
+    musicOff: musicStop,
+    musicVolume() { applyMusic(); },
+    sfxVolume() { if (master) master.gain.value = 0.7 * save.sfxVol; },
+    duck(level) { duckLevel = level; applyMusic(); },
+    suspend() { if (ac) ac.suspend(); if (musicEl) musicEl.pause(); },
+    resume() { if (ac) ac.resume(); if (musicEl && save.music) musicEl.play().catch(() => {}); },
     pick() { tone(560, 0.07, 'sine', 0.14, 820); },
     place() { tone(190, 0.12, 'triangle', 0.38, 85); noise(0.05, 0.1, 2600); },
     bad() { tone(160, 0.12, 'square', 0.06, 120); },
@@ -590,7 +713,7 @@ function startGame(type, opts = {}) {
     seedBlocks(mulberry32(dailyKey * 3 + 1), 12, 0); goal = null; genTray();
   }
   const t = performance.now(); for (let i = 0; i < 64; i++) if (grid[i] >= 0) popT[i] = t + (i >> 3) * 25;
-  mode = 'play'; showScreen(null); app.classList.remove('in-menu'); refreshDom(); saveRun();
+  mode = 'play'; showScreen(null); app.classList.remove('in-menu'); refreshDom(); saveRun(); sfx.duck(1);
   sfx.whoosh();
 }
 
@@ -664,7 +787,7 @@ function checkGameOver() {
   const rem = tray.filter(Boolean);
   if (rem.length && !rem.some((p) => fitsAnywhere(p.shape))) {
     mode = 'dying'; deathT = performance.now(); drag = null; armed = null; refreshDom();
-    sfx.over(); haptic('error'); banner('NO SPACE!', '', 2, 0);
+    sfx.over(); sfx.duck(0.35); haptic('error'); banner('NO SPACE!', '', 2, 0);
     clearRun();
     setTimeout(showGameOver, 1300);
   }
@@ -993,10 +1116,15 @@ function refreshDom() {
   const dk = todayKey(); $('#dailyTxt').textContent = (save.daily[dk] ? 'BEST ' + fmt(save.daily[dk]) : 'NEW TODAY') + (save.streak.n > 1 ? ' · ' + save.streak.n + ' DAY STREAK' : '');
   $('#playLbl').textContent = save.run ? 'CONTINUE' : 'PLAY';
   $('#btnNoAds').hidden = save.noAds;
-  $('#setSound').checked = save.sound; $('#setHaptics').checked = save.haptics; $('#setFps').checked = save.fps;
+  const a = acct(); const user = a && a.user; const isIos = window.NativeBridge && window.NativeBridge.platform === 'ios';
+  $('#btnApple').hidden = !!user || !(isIos || !window.NativeBridge);
+  $('#btnGoogle').hidden = !!user;
+  $('#btnSignOut').hidden = !user; $('#btnDelete').hidden = !user;
+  $('#acctInfo').textContent = user ? 'Signed in' + (user.displayName ? ' as ' + user.displayName : user.email ? ' as ' + user.email : '') + '. Your progress is saved to the cloud.' : 'Sign in to keep your progress if you change phone or reinstall the game.';
+  $('#setSound').checked = save.sound; $('#setMusic').checked = save.music; $('#volMusic').value = Math.round(save.musicVol * 100); $('#volSfx').value = Math.round(save.sfxVol * 100); $('#setHaptics').checked = save.haptics; $('#setFps').checked = save.fps;
 }
 function goMenu() {
-  mode = 'menu'; app.classList.add('in-menu'); showScreen('menu'); initRain(); refreshDom(); particles = [];
+  mode = 'menu'; sfx.duck(1); app.classList.add('in-menu'); showScreen('menu'); initRain(); refreshDom(); particles = [];
 }
 function showGameOver() {
   if (mode !== 'dying') return;
@@ -1035,7 +1163,7 @@ async function continueGame() {
   if (!(await rewardedAd())) return;
   continuesUsed++;
   const list = []; for (let k = 0; k < 8; k++) { list.push(idx(3, k), idx(4, k)); if (k !== 3 && k !== 4) list.push(idx(k, 3), idx(k, 4)); }
-  mode = 'play'; showScreen(null);
+  mode = 'play'; showScreen(null); sfx.duck(1);
   clearCells(list, 3.5, 3.5, 0);
   for (const i of popT.keys()) if (grid[i] >= 0) popT[i] = 0;
   sfx.boom(); shake = 16; genTray(); refreshDom(); saveRun();
@@ -1056,12 +1184,14 @@ function demoAd(kind) {
     btn.onclick = () => { el.classList.remove('show'); res(true); };
   });
 }
-async function rewardedAd() {
+async function rewardedAd() { sfx.duck(0); try { return await rewardedAdRaw(); } finally { sfx.duck(mode === 'play' ? 1 : 0.35); } }
+async function interstitialAd() { sfx.duck(0); try { return await interstitialAdRaw(); } finally { sfx.duck(1); } }
+async function rewardedAdRaw() {
   const b = bridge();
   if (b && b.isNative) { const ok = await b.showRewarded(); if (!ok) toast('Ad not available, try again'); return ok; }
   return demoAd('rewarded');
 }
-async function interstitialAd() { const b = bridge(); if (b && b.isNative) return b.showInterstitial(); return demoAd('inter'); }
+async function interstitialAdRaw() { const b = bridge(); if (b && b.isNative) return b.showInterstitial(); return demoAd('inter'); }
 function setNoAds() {
   if (save.noAds) return;
   save.noAds = true; persist(); const b = bridge(); if (b && b.hideBanner) b.hideBanner();
@@ -1082,6 +1212,13 @@ async function restorePurchases() {
   const b = bridge();
   if (b && b.isNative) { const ok = await b.restore(); if (ok) setNoAds(); else toast('No purchases found'); }
   else toast('Restore works in the app');
+}
+
+async function signIn(provider) {
+  const a = acct();
+  if (!a) { toast('Sign-in works in the app'); return; }
+  try { await a.signIn(provider); await cloudPull(); refreshDom(); toast('Signed in! Progress is safe'); sfx.coin(); }
+  catch (e) { console.warn('sign in', e); toast('Sign-in cancelled'); }
 }
 
 /* ---------------- shop ---------------- */
@@ -1140,6 +1277,15 @@ const actions = {
   noads: () => buyNoAds(),
   restore: () => restorePurchases(),
   freeCoins: async () => { if (await rewardedAd()) { save.coins += 100; persist(); refreshDom(); renderShop(); toast('+100 COINS'); sfx.coin(); } },
+  signApple: () => signIn('apple'),
+  signGoogle: () => signIn('google'),
+  signOut: async () => { const a = acct(); if (!a) return; try { await a.signOut(); } catch (e) {} refreshDom(); toast('Signed out. Progress stays on this phone.'); },
+  deleteAcct: () => ask('DELETE ACCOUNT?', 'Your account and cloud save will be deleted. Progress on this phone stays.', [
+    { label: 'DELETE', cls: 'red', fn: async () => { closeModal(); const a = acct(); if (!a) return;
+      try { await a.deleteAccount(); toast('Account deleted'); } catch (e) { toast('Please sign in again, then delete'); }
+      refreshDom(); } },
+    { label: 'CANCEL', cls: 'grey', fn: () => closeModal() },
+  ]),
   closeModal: () => { closeModal(); if (mode === 'pause' && !$('#pause').classList.contains('show')) mode = 'play'; },
 };
 document.addEventListener('click', (e) => {
@@ -1147,21 +1293,30 @@ document.addEventListener('click', (e) => {
   const pw = e.target.closest('.pw'); if (pw) { usePower(pw.dataset.pw); return; }
   const tab = e.target.closest('[data-tab]'); if (tab) { shopTab = tab.dataset.tab; renderShop(); sfx.click(); }
 });
-$('#setSound').onchange = (e) => { save.sound = e.target.checked; persist(); };
+$('#setSound').onchange = (e) => { save.sound = e.target.checked; persist(); if (save.sound) sfx.click(); };
+$('#setMusic').onchange = (e) => { save.music = e.target.checked; persist(); if (save.music) sfx.musicOn(); else sfx.musicOff(); };
+$('#volMusic').oninput = (e) => { save.musicVol = e.target.value / 100; if (!save.music && save.musicVol > 0) { save.music = true; $('#setMusic').checked = true; sfx.musicOn(); } sfx.musicVolume(); };
+$('#volMusic').onchange = () => persist();
+$('#volSfx').oninput = (e) => { save.sfxVol = e.target.value / 100; sfx.sfxVolume(); };
+$('#volSfx').onchange = () => { persist(); sfx.coin(); };
 $('#setHaptics').onchange = (e) => { save.haptics = e.target.checked; persist(); if (save.haptics) haptic('medium'); };
 $('#setFps').onchange = (e) => { save.fps = e.target.checked; persist(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') { saveRun(); actions.pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') { saveRun(); actions.pause(); } sfx.suspend(); } else sfx.resume(); });
 window.addEventListener('resize', () => { layout(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------------- boot ---------------- */
 function boot() {
   layout(); initAmbient(); initRain(); refreshDom(); goMenu();
+  // splash: "BLOX MAYHEM by v-nexus", hides after ~2s or on tap
+  const sp = document.getElementById('splash');
+  if (sp) { const hide = () => sp.classList.add('hide'); setTimeout(hide, 2100); sp.addEventListener('pointerdown', () => { sfx.unlock(); hide(); }); }
   const b = bridge();
   if (b && b.ready) b.ready.then(() => {
     if (b.onOwned) b.onOwned(() => setNoAds());
     if (b.isOwned && b.isOwned()) setNoAds();
     if (!save.noAds && b.showBanner) b.showBanner();
+    if (b.account) b.account.current().then((u) => { if (u) cloudPull(); refreshDom(); }).catch(() => {});
     layout();
   }).catch(() => {});
   requestAnimationFrame((t) => { last = t; fpsT = t; frame(t); });

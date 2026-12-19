@@ -1,0 +1,54 @@
+name: Build iOS
+
+# Builds the iPhone app on a cloud Mac (no Mac needed). Run it from GitHub → Actions → Build iOS → Run workflow.
+# For now it checks that the app compiles. Once the Apple Developer account is ready we add signing
+# (App Store Connect API key) and upload straight to TestFlight.
+# Optional secret: GOOGLE_SERVICE_INFO_PLIST (contents of GoogleService-Info.plist from Firebase).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install
+
+      - name: Build web game
+        run: npm run build
+
+      - name: Firebase config
+        env:
+          GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          if [ -z "$GSI" ]; then
+            echo "No GOOGLE_SERVICE_INFO_PLIST secret yet: building without Google/Apple sign-in."
+            npm uninstall @capacitor-firebase/authentication @capacitor-firebase/firestore
+            echo "NO_FIREBASE=1" >> $GITHUB_ENV
+          fi
+
+      - name: Create iOS project
+        env:
+          GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          npx cap add ios
+          if [ "$NO_FIREBASE" != "1" ]; then echo "$GSI" > ios/App/App/GoogleService-Info.plist; fi
+          node scripts/patch-native.mjs
+          npx cap sync ios
+
+      - name: Compile (no signing)
+        run: |
+          cd ios/App
+          if [ -f Podfile ]; then pod install; fi
+          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build | tail -40
+          test ${PIPESTATUS[0]} -eq 0

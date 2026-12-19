@@ -111,7 +111,8 @@ if (existsSync(plist)) {
     if (rev && !p.includes(rev)) add('CFBundleURLTypes', `<array>\n\t\t<dict>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array><string>${rev}</string></array>\n\t\t</dict>\n\t</array>`);
   } else console.log('! Put GoogleService-Info.plist (from Firebase) in ios/App/App/ (add it in Xcode), then run npm run native:patch again');
   const podfile = join(root, 'ios/App/Podfile');
-  if (existsSync(podfile)) {
+  const hasFirebaseAuth = existsSync(join(root, 'node_modules/@capacitor-firebase/authentication'));
+  if (existsSync(podfile) && hasFirebaseAuth) {
     let pf = readFileSync(podfile, 'utf8');
     if (!pf.includes("CapacitorFirebaseAuthentication/Google")) {
       pf = pf.replace(/(target 'App' do[\s\S]*?capacitor_pods\n)/, `$1  pod 'CapacitorFirebaseAuthentication/Google', :path => '../../node_modules/@capacitor-firebase/authentication'\n`);
